@@ -1,7 +1,5 @@
 package io.quarkiverse.docker.client.runtime;
 
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -24,7 +22,6 @@ import io.quarkus.runtime.annotations.Recorder;
  * <ul>
  * <li>Initialization of both default and named Docker clients</li>
  * <li>Client configuration management</li>
- * <li>Client instance caching</li>
  * <li>Bean creation for dependency injection</li>
  * </ul>
  *
@@ -48,7 +45,6 @@ import io.quarkus.runtime.annotations.Recorder;
 @Recorder
 public class DockerClientRecorder {
 
-    private static final Map<String, DockerClient> clients = Collections.synchronizedMap(new HashMap<>());
     private final DockerRuntimeConfig config;
 
     public DockerClientRecorder(DockerRuntimeConfig config) {
@@ -56,11 +52,12 @@ public class DockerClientRecorder {
     }
 
     /**
-     * Initializes Docker clients for the given set of names.
-     * This method is called during application startup to create and cache
-     * Docker client instances.
+     * Validates that a configuration exists for each of the given client names.
+     * This method is called during application startup. The clients themselves are created
+     * by the bean suppliers, so that every application start (including dev mode reloads)
+     * gets fresh instances instead of ones already closed by the previous shutdown.
      *
-     * @param names Set of client names to initialize
+     * @param names Set of client names to validate
      * @throws IllegalStateException if configuration is missing for any client
      * @throws IllegalArgumentException if names is null
      */
@@ -70,35 +67,11 @@ public class DockerClientRecorder {
         }
 
         for (String name : names) {
-            initializeClient(name);
+            if (getConfigForName(config, name).isEmpty()) {
+                throw new IllegalStateException(
+                        String.format("No configuration found for Docker client: %s", name));
+            }
         }
-    }
-
-    /**
-     * Initializes a single Docker client instance.
-     *
-     * @param name The client name to initialize
-     * @throws IllegalStateException if configuration is missing for the client
-     */
-    private void initializeClient(String name) {
-        DockerClientRuntimeConfig clientConfig = getConfigForName(config, name)
-                .orElseThrow(() -> new IllegalStateException(
-                        String.format("No configuration found for Docker client: %s", name)));
-
-        // Only initialize if enabled
-        if (clientConfig.enabled()) {
-            clients.computeIfAbsent(name, k -> createDockerClient(clientConfig));
-        }
-    }
-
-    /**
-     * Creates a new Docker client instance with the given configuration.
-     *
-     * @param clientConfig The client configuration to use
-     * @return A new DockerClient instance
-     */
-    private DockerClient createDockerClient(DockerClientRuntimeConfig clientConfig) {
-        return new DockerClientFactory(clientConfig).createClient();
     }
 
     /**
@@ -124,16 +97,10 @@ public class DockerClientRecorder {
      * Creates a supplier for the default Docker client bean.
      * This supplier is used by the CDI container for dependency injection.
      *
-     * @return Supplier that provides the default Docker client instance
+     * @return Supplier that creates the default Docker client instance
      */
     public Supplier<DockerClient> createDockerClientBean() {
-        return () -> {
-            DockerClient client = clients.get(DockerRuntimeConfig.DEFAULT_CLIENT_NAME);
-            if (client == null) {
-                throw new IllegalStateException("Default Docker client not initialized");
-            }
-            return client;
-        };
+        return () -> createClient(DockerRuntimeConfig.DEFAULT_CLIENT_NAME, "Default Docker client not initialized");
     }
 
     /**
@@ -142,15 +109,25 @@ public class DockerClientRecorder {
      * of named clients.
      *
      * @param clientName The name of the client to create a supplier for
-     * @return Supplier that provides the named Docker client instance
+     * @return Supplier that creates the named Docker client instance
      */
     public Supplier<DockerClient> createNamedDockerClientBean(String clientName) {
-        return () -> {
-            DockerClient client = clients.get(clientName);
-            if (client == null) {
-                throw new IllegalStateException(String.format("Docker client '%s' not initialized", clientName));
-            }
-            return client;
-        };
+        return () -> createClient(clientName, String.format("Docker client '%s' not initialized", clientName));
+    }
+
+    /**
+     * Creates a new Docker client for the given name. The bean is a singleton, so this runs once
+     * per application lifecycle and the instance is closed by the bean destroyer on shutdown.
+     *
+     * @param name The client name
+     * @param notInitializedMessage Error message used when the client is missing or disabled
+     * @return A new DockerClient instance
+     * @throws IllegalStateException if the client is not configured or not enabled
+     */
+    private DockerClient createClient(String name, String notInitializedMessage) {
+        DockerClientRuntimeConfig clientConfig = getConfigForName(config, name)
+                .filter(DockerClientRuntimeConfig::enabled)
+                .orElseThrow(() -> new IllegalStateException(notInitializedMessage));
+        return new DockerClientFactory(clientConfig).createClient();
     }
 }
