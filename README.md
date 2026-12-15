@@ -1,7 +1,7 @@
 <div align="center">
 
 <img src="https://design.jboss.org/quarkus/logo/final/SVG/quarkus_icon_rgb_default.svg" alt="Quarkus" height="100">
-&nbsp;&nbsp;&nbsp;
+&nbsp;&nbsp;&nbsp;<b>+</b>&nbsp;&nbsp;&nbsp;
 <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/docker/docker-original.svg" alt="Docker" height="100">
 
 # Quarkus Docker Client
