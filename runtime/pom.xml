@@ -43,6 +43,17 @@
       <artifactId>dec</artifactId>
       <version>${brotli.version}</version>
     </dependency>
+    <!--
+      httpclient5 decodes responses through commons-compress (CompressorStreamFactory), which
+      references org.tukaani.xz. It is an optional dependency of commons-compress, so it must be
+      provided explicitly, otherwise the native image build fails with an unresolved
+      org.tukaani.xz.XZInputStream.
+    -->
+    <dependency>
+      <groupId>org.tukaani</groupId>
+      <artifactId>xz</artifactId>
+      <version>${xz.version}</version>
+    </dependency>
   </dependencies>
   
   <build>
