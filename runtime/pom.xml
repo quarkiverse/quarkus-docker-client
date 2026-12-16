@@ -45,14 +45,18 @@
     </dependency>
     <!--
       httpclient5 decodes responses through commons-compress (CompressorStreamFactory), which
-      references org.tukaani.xz. It is an optional dependency of commons-compress, so it must be
-      provided explicitly, otherwise the native image build fails with an unresolved
-      org.tukaani.xz.XZInputStream.
+      references org.tukaani.xz and com.github.luben.zstd. They are optional dependencies of
+      commons-compress, so they must be provided explicitly, otherwise the native image build
+      fails with an unresolved org.tukaani.xz.XZInputStream / com.github.luben.zstd.ZstdInputStream.
     -->
     <dependency>
       <groupId>org.tukaani</groupId>
       <artifactId>xz</artifactId>
       <version>${xz.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.luben</groupId>
+      <artifactId>zstd-jni</artifactId>
     </dependency>
   </dependencies>
   
